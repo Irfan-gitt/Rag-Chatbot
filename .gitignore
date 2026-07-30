@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+.env
+.pytest_cache/
+*.pyc
+memory_db/
+reffrece/
+Tspl_fastapi/
+main.py
+test.py
