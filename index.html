@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Assistant</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0C0C0C;
+      --sidebar-bg: #111111;
+      --surface: #1A1A1A;
+      --surface-hover: #222222;
+      --border: #2A2A2A;
+      --accent: #6366F1;
+      --accent-dim: rgba(99, 102, 241, 0.15);
+      --text: #F0F0F0;
+      --text-muted: #777777;
+      --text-subtle: #444444;
+      --user-bg: #1E1E30;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      gap: 8px;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+
+    .logo {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    .new-chat-btn {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .new-chat-btn:hover {
+      background: rgba(99, 102, 241, 0.25);
+    }
+
+    .sessions-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-subtle);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 4px 4px 2px;
+    }
+
+    .sessions-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: opacity 0.2s;
+    }
+
+    .sessions-list.locked {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .sessions-list::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .sessions-list::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    .session-item {
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .session-item:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    .session-item.active {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .session-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .session-delete-btn {
+      background: none;
+      border: none;
+      color: var(--text-subtle);
+      cursor: pointer;
+      font-size: 13px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .session-item:hover .session-delete-btn {
+      opacity: 1;
+    }
+
+    .session-delete-btn:hover {
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .topbar {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+    }
+
+    .topbar-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .upload-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .upload-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .upload-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 32px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .messages::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .messages::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    .message-row {
+      padding: 12px 24px;
+      display: flex;
+      gap: 14px;
+      max-width: 860px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .message-row.user {
+      flex-direction: row-reverse;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .avatar.ai {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+
+    .avatar.user {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 14.5px;
+      line-height: 1.65;
+      max-width: 680px;
+      color: var(--text);
+    }
+
+    .message-row.user .bubble {
+      background: var(--user-bg);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: var(--radius) var(--radius) 4px var(--radius);
+    }
+
+    .message-row.ai .bubble {
+      background: transparent;
+      border-radius: 4px var(--radius) var(--radius) var(--radius);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 16px;
+      background: var(--accent);
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0;
+      }
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--text-muted);
+      padding: 40px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+
+    .empty-state h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      font-size: 14px;
+      max-width: 320px;
+      line-height: 1.6;
+    }
+
+    .drop-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drop-overlay.active {
+      display: flex;
+    }
+
+    .drop-box {
+      border: 2px dashed var(--accent);
+      background: var(--accent-dim);
+      border-radius: var(--radius);
+      padding: 60px 80px;
+      text-align: center;
+      color: var(--accent);
+    }
+
+    .drop-box h3 {
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+
+    .drop-box p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .file-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 24px 8px;
+      max-width: 860px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .file-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px 4px 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .file-pill button {
+      background: none;
+      border: none;
+      color: var(--text-subtle);
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .file-pill button:hover {
+      color: var(--text);
+    }
+
+    .input-area {
+      padding: 16px 24px 20px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+    }
+
+    .input-box {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 10px 12px;
+      transition: border-color 0.15s;
+    }
+
+    .input-box:focus-within {
+      border-color: var(--accent);
+    }
+
+    #messageInput {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 14.5px;
+      font-family: inherit;
+      resize: none;
+      max-height: 160px;
+      min-height: 24px;
+      line-height: 1.6;
+    }
+
+    #messageInput::placeholder {
+      color: var(--text-subtle);
+    }
+
+    .input-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--text-subtle);
+      cursor: pointer;
+      padding: 5px;
+      border-radius: 6px;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-muted);
+      background: var(--surface-hover);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .send-btn {
+      background: var(--accent);
+      border: none;
+      color: white;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.15s;
+      flex-shrink: 0;
+    }
+
+    .send-btn:hover {
+      opacity: 0.85;
+    }
+
+    .send-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-subtle);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span class="logo">AI <span>Assistant</span></span>
+    </div>
+    <button class="new-chat-btn" onclick="newChat()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      New Chat
+    </button>
+    <div class="sessions-label">Recent</div>
+    <div class="sessions-list" id="sessionsList"></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="topbarTitle">New Conversation</span>
+      <button class="upload-btn" id="uploadBtnTop" onclick="triggerFileUpload()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        Upload File
+      </button>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">✦</div>
+        <h2>How can I help?</h2>
+        <p>Ask me anything. I can search the web, find research papers, and remember things about you.</p>
+      </div>
+    </div>
+
+    <div class="file-pills" id="filePills"></div>
+
+    <div class="input-area">
+      <div class="input-box">
+        <textarea id="messageInput" placeholder="Message AI Assistant..." rows="1" onkeydown="handleKey(event)"
+          oninput="autoResize(this)"></textarea>
+        <div class="input-actions">
+          <button class="icon-btn" id="uploadBtnInline" title="Upload file" onclick="triggerFileUpload()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </button>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="hint">AI can make mistakes. Always verify important information.</div>
+    </div>
+  </main>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">
+      <h3>Drop your file here</h3>
+      <p>PDF, TXT, DOCX supported</p>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" style="display:none" multiple accept=".pdf,.txt,.docx"
+    onchange="handleFiles(this.files)" />
+
+  <script>
+    let userId = localStorage.getItem("user_id");
+
+    if (!userId) {
+      userId = crypto.randomUUID();
+      localStorage.setItem("user_id", userId);
+    }
+
+    const API = 'http://localhost:8000';
+    const ACTIVE_SESSION_KEY = 'active_session_id';
+    let sessions = JSON.parse(localStorage.getItem('sessions') || '[]');
+    let activeId = null;
+    let isStreaming = false;
+    let uploadedFiles = [];
+
+    // ── Sessions ──────────────────────────────────────────────────────────────
+
+    function newChat() {
+      if (isStreaming) return;
+      const id = 'session_' + Date.now();
+      sessions.unshift({ id, title: 'New Chat', messages: [] });
+      saveAndRender();
+      switchSession(id);
+    }
+
+    function switchSession(id) {
+      console.log('[DEBUG] switchSession called →', id, '| isStreaming:', isStreaming, '| current activeId:', activeId);
+      if (isStreaming) { console.log('[DEBUG] switchSession BLOCKED (streaming)'); return; }
+      activeId = id;
+      localStorage.setItem(ACTIVE_SESSION_KEY, activeId);
+      const s = sessions.find(s => s.id === id);
+      renderMessages(s ? s.messages : []);
+      document.getElementById('topbarTitle').textContent = s ? s.title : 'New Conversation';
+      saveAndRender();
+    }
+
+    function lockSidebar() {
+      document.getElementById('sessionsList').classList.add('locked');
+    }
+    function unlockSidebar() {
+      document.getElementById('sessionsList').classList.remove('locked');
+    }
+
+    function saveAndRender() {
+      localStorage.setItem('sessions', JSON.stringify(sessions));
+      document.getElementById('sessionsList').innerHTML = sessions.map(s => `
+        <div class="session-item ${s.id === activeId ? 'active' : ''}"
+             onclick="switchSession('${s.id}')">
+          <span class="session-title">${s.title}</span>
+          <button class="session-delete-btn" title="Delete chat"
+                  onclick="event.stopPropagation(); deleteSession('${s.id}')">✕</button>
+        </div>`).join('');
+    }
+
+    function deleteSession(id) {
+      if (isStreaming) return;   // don't allow deleting mid-stream, active or not
+
+      const idx = sessions.findIndex(s => s.id === id);
+      if (idx === -1) return;
+
+      const wasActive = id === activeId;
+      sessions.splice(idx, 1);
+
+      if (wasActive) {
+        if (sessions.length) {
+          // move to the next available session (prefer the one that took its place)
+          const next = sessions[Math.min(idx, sessions.length - 1)];
+          switchSession(next.id);
+        } else {
+          activeId = null;
+          localStorage.removeItem(ACTIVE_SESSION_KEY);
+          renderMessages([]);
+          document.getElementById('topbarTitle').textContent = 'New Conversation';
+          saveAndRender();
+        }
+      } else {
+        saveAndRender();
+      }
+    }
+
+    // ── Messages ──────────────────────────────────────────────────────────────
+
+    function renderMessages(msgs) {
+      const container = document.getElementById('messages');
+      if (!msgs || !msgs.length) {
+        container.innerHTML = '';
+        container.appendChild(makeEmpty());
+        return;
+      }
+      container.innerHTML = msgs.map(m => messageHTML(m.role, m.content)).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function makeEmpty() {
+      const d = document.createElement('div');
+      d.id = 'emptyState'; d.className = 'empty-state';
+      d.innerHTML = '<div class="empty-icon">✦</div><h2>How can I help?</h2><p>Ask me anything. I can search the web, find research papers, and remember things about you.</p>';
+      return d;
+    }
+
+    function messageHTML(role, content) {
+      const isUser = role === 'user';
+      return `
+        <div class="message-row ${isUser ? 'user' : 'ai'}">
+          <div class="avatar ${isUser ? 'user' : 'ai'}">${isUser ? 'You' : 'AI'}</div>
+          <div class="bubble">${escapeHTML(content)}</div>
+        </div>`;
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    }
+
+    function saveMessage(sessionId, role, content) {
+      const s = sessions.find(s => s.id === sessionId);
+      if (!s) return;
+      s.messages.push({ role, content });
+      if (s.messages.length === 1) {
+        s.title = content.slice(0, 40) + (content.length > 40 ? '...' : '');
+      }
+      saveAndRender();
+    }
+
+    // ── Send ──────────────────────────────────────────────────────────────────
+
+    async function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const query = input.value.trim();
+      if (!query || isStreaming) return;
+      if (!activeId) newChat();
+
+      const sessionId = activeId;  // lock in session before any async work starts
+      console.log('[DEBUG] sendMessage START | sessionId locked to:', sessionId);
+
+      input.value = '';
+      autoResize(input);
+
+      isStreaming = true;
+      lockSidebar();
+      setUploadDisabled(true);
+      document.getElementById('sendBtn').disabled = true;
+
+      // save user message to the correct session, but only paint it if
+      // we're still looking at that session (user might've switched already
+      // via a stale click before the lock applied, or this call is a leftover
+      // from a session the user has since left)
+      saveMessage(sessionId, 'user', query);
+      if (sessionId === activeId) {
+        const s = sessions.find(s => s.id === sessionId);
+        if (s) renderMessages(s.messages);
+      }
+
+      // add streaming bubble — only if this session is still the one on screen
+      let streamRow = null;
+      if (sessionId === activeId) {
+        const container = document.getElementById('messages');
+        streamRow = document.createElement('div');
+        streamRow.className = 'message-row ai';
+        streamRow.innerHTML = `<div class="avatar ai">AI</div><div class="bubble" id="streamBubble"><span class="cursor"></span></div>`;
+        container.appendChild(streamRow);
+        container.scrollTop = container.scrollHeight;
+      }
+
+      let fullText = '';
+
+      try {
+        const res = await fetch(`${API}/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: localStorage.getItem("user_id"),
+            session_id: sessionId,
+            query: query
+          }),
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) { console.log('[DEBUG] stream done, sessionId:', sessionId, '| activeId at done:', activeId); break; }
+          fullText += decoder.decode(value, { stream: true });
+
+          // don't touch the DOM unless this session is still the active one —
+          // this is what was causing the view to jump/overwrite another chat
+          if (sessionId !== activeId) continue;
+
+          const bubble = document.getElementById('streamBubble');
+          if (bubble) {
+            const container = document.getElementById('messages');
+            bubble.innerHTML = escapeHTML(fullText) + '<span class="cursor"></span>';
+            container.scrollTop = container.scrollHeight;
+          }
+        }
+
+        console.log('[DEBUG] about to save+render final message | sessionId:', sessionId, '| activeId:', activeId);
+        if (streamRow && streamRow.parentNode) streamRow.remove();
+        saveMessage(sessionId, 'assistant', fullText);
+
+        // only re-render if the user is still on this session
+        if (sessionId === activeId) {
+          console.log('[DEBUG] re-rendering because sessionId === activeId');
+          const sess = sessions.find(s => s.id === sessionId);
+          if (sess) renderMessages(sess.messages);
+        } else {
+          console.log('[DEBUG] SKIPPED re-render, session no longer active (this is correct if user switched away)');
+        }
+
+      } catch (err) {
+        if (sessionId === activeId) {
+          const bubble = document.getElementById('streamBubble');
+          if (bubble) bubble.innerHTML = '⚠ Could not connect to API. Make sure the server is running on port 8000.';
+        }
+      }
+
+      isStreaming = false;
+      unlockSidebar();
+      setUploadDisabled(false);
+      document.getElementById('sendBtn').disabled = false;
+      input.focus();
+    }
+
+    // ── Files ─────────────────────────────────────────────────────────────────
+
+    function triggerFileUpload() {
+      if (isStreaming) return;
+      document.getElementById('fileInput').click();
+    }
+
+    function setUploadDisabled(disabled) {
+      document.getElementById('uploadBtnTop').disabled = disabled;
+      document.getElementById('uploadBtnInline').disabled = disabled;
+    }
+
+    function handleFiles(files) {
+      [...files].forEach(f => uploadedFiles.push(f));
+      renderFilePills();
+    }
+
+    function removeFile(i) { uploadedFiles.splice(i, 1); renderFilePills(); }
+
+    function renderFilePills() {
+      document.getElementById('filePills').innerHTML = uploadedFiles.map((f, i) => `
+        <div class="file-pill">📄 ${f.name}<button onclick="removeFile(${i})">✕</button></div>`).join('');
+    }
+
+    // ── Drag & Drop ───────────────────────────────────────────────────────────
+
+    const overlay = document.getElementById('dropOverlay');
+    document.addEventListener('dragover', e => { e.preventDefault(); overlay.classList.add('active'); });
+    document.addEventListener('dragleave', e => { if (!e.relatedTarget) overlay.classList.remove('active'); });
+    document.addEventListener('drop', e => {
+      e.preventDefault(); overlay.classList.remove('active');
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+    function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+
+    saveAndRender();
+    const savedActiveId = localStorage.getItem(ACTIVE_SESSION_KEY);
+    const initialSession = sessions.find(s => s.id === savedActiveId) || sessions[0];
+    if (initialSession) switchSession(initialSession.id);
+    else document.getElementById('messageInput').focus();
+  </script>
+</body>
+
+</html>

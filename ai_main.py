@@ -17,7 +17,7 @@ from typing_extensions import TypedDict
 from langchain_community.utilities import ArxivAPIWrapper, WikipediaAPIWrapper
 from langchain_community.tools import ArxivQueryRun, WikipediaQueryRun
 from langchain_core.documents import Document
-from fastapi import FastAPI
+from fastapi import FastAPI, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 load_dotenv()
@@ -44,6 +44,8 @@ app.add_middleware(
 
 
 class ChatMethod(BaseModel):
+    user_id: str
+    session_id: str
     query: str
 
 
@@ -55,22 +57,31 @@ vector_db = Chroma(
 )
 
 
-def retrieve_long_term_memory(query: str) -> str:
+def retrieve_long_term_memory(query: str, user_id) -> str:
     """
     SHORT-TERM memory  →  handled automatically by InMemorySaver (in-session history)
     LONG-TERM memory   →  this function: pulls relevant chunks from the vector DB
     """
     print("[memory] retrieving long-term memory...")
-    results = vector_db.similarity_search(query, k=3)
+    results = vector_db.similarity_search(
+        query=query,
+        k=3,
+        filter={
+            "user_id": user_id
+        }
+    )
     return "\n".join(doc.page_content for doc in results) if results else ""
 
 
-def save_to_long_term_memory(text: str) -> None:
+def save_to_long_term_memory(text: str, user_id: str) -> None:
     """Embed and persist extracted facts so future sessions can retrieve them."""
     doc = Document(
         page_content=text,
-        metadata={"source": "extracted_memory", "id": str(uuid.uuid4())},
-    )
+        metadata={
+            "source": "extracted_memory",
+            "id": str(uuid.uuid4()),
+            "user_id": user_id
+        })
     vector_db.add_documents([doc])
     print("[memory] ✓ Facts saved to long-term memory.")
 
@@ -160,71 +171,77 @@ Examples:
 Ignore temporary or trivial exchanges.
 If there is nothing worth remembering, reply ONLY with: NONE""",
     ),
-    # FIX: key must match the placeholder name
+    # key must match the placeholder name
     ("human", "{long_term_convo}"),
 ])
 memory_extractor = extract_prompt | llm
 
-config = {"configurable": {"thread_id": "user_1"}}
 
-
-# Main loop
-
-
-@app.post("/")
-async def fastApi(state: ChatMethod):
-    query = state.query
-    while True:
-
-        if not query:
-            continue
-        if query.lower() == "quit":
-            break
-
-        long_term_memory = retrieve_long_term_memory(query)
-        user_message = (
-            f"[Relevant memory from past sessions:\n{long_term_memory}]\n\nUser query: {query}"
-            if long_term_memory else query
-        )
-
-        print("Assistant: ", end="", flush=True)
-
-        async def streaming_response():
-            async for chunk, metadata in graph.astream(
-                {"messages": [("user", user_message)]},
-                config=config,
-                stream_mode="messages",
-            ):
-                if (
-                    metadata.get("langgraph_node") == "chatbot"
-                    and hasattr(chunk, "content")
-                    and isinstance(chunk.content, str)
-                    and chunk.content
-                ):
-                    yield chunk.content
-
-        return StreamingResponse(streaming_response(), media_type="text/plain")
-
-    # ── save memory after EVERY reply, not just on quit ──
-    state = graph.get_state(config)
-    messages = state.values["messages"]
+def save_session_memory(session_id: str, user_id: str) -> None:
+    """Extract and persist durable facts once the streamed reply has finished."""
+    config = {"configurable": {"thread_id": session_id}}
+    snapshot = graph.get_state(config)
+    messages = snapshot.values.get("messages", [])
 
     lines = []
-    for msg in messages:
-        content = msg.content if isinstance(
-            msg.content, str) else str(msg.content)
-        lines.append(f"{type(msg).__name__}: {content}")
+    for message in messages:
+        content = message.content if isinstance(
+            message.content, str) else str(message.content)
+        lines.append(f"{type(message).__name__}: {content}")
+
+    if not lines:
+        return
 
     memory_response = memory_extractor.invoke(
         {"long_term_convo": "\n".join(lines)})
     extracted_memory = memory_response.content.strip()
 
     if extracted_memory and extracted_memory.upper() != "NONE":
-        save_to_long_term_memory(extracted_memory)
-
+        save_to_long_term_memory(extracted_memory, user_id)
         print(
             f"\n[memory] Facts saved for future sessions:\n{extracted_memory}")
     else:
         print("\n[memory] No new facts to save.")
 
-# ── Session ended: extract important facts and save to long-term memory ───────
+
+# Main request handler
+
+
+@app.post("/")
+async def fastApi(state: ChatMethod, background_tasks: BackgroundTasks):
+    long_term_memory = retrieve_long_term_memory(state.query, state.user_id)
+    user_message = (
+        f"[Relevant memory from past sessions:\n{long_term_memory}]\n\nUser query: {state.query}"
+        if long_term_memory else state.query
+    )
+
+    print("Assistant: ", end="", flush=True)
+    config = {
+        "configurable": {
+            "thread_id": state.session_id
+        }
+    }
+
+    async def streaming_response():
+        async for chunk, metadata in graph.astream(
+            {"messages": [("user", user_message)]},
+            config=config,
+            stream_mode="messages",
+        ):
+            if (
+                metadata.get("langgraph_node") == "chatbot"
+                and hasattr(chunk, "content")
+                and isinstance(chunk.content, str)
+                and chunk.content
+            ):
+                yield chunk.content
+
+    # This runs only after the response has been fully sent, so saving a memory
+    # cannot keep the client in its streaming/locked state or delay a reply.
+    background_tasks.add_task(
+        save_session_memory, state.session_id, state.user_id)
+    return StreamingResponse(
+        streaming_response(),
+        media_type="text/plain",
+        background=background_tasks,
+    )
