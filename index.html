@@ -612,7 +612,7 @@
       localStorage.setItem("user_id", userId);
     }
 
-    const API = 'http://localhost:8000';
+    const API = 'https://rag-chatbot-production-e802.up.railway.app';
     const ACTIVE_SESSION_KEY = 'active_session_id';
     let sessions = JSON.parse(localStorage.getItem('sessions') || '[]');
     let activeId = null;
