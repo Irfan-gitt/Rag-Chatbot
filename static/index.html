@@ -612,7 +612,7 @@
       localStorage.setItem("user_id", userId);
     }
 
-    const API = 'https://rag-chatbot-production-016c.up.railway.app';
+    const API = '';
     const ACTIVE_SESSION_KEY = 'active_session_id';
     let sessions = JSON.parse(localStorage.getItem('sessions') || '[]');
     let activeId = null;
@@ -770,7 +770,7 @@
       let fullText = '';
 
       try {
-        const res = await fetch(`${API}/`, {
+        const res = await fetch(`${API}/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

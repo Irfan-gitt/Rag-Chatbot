@@ -1,3 +1,5 @@
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 import uuid
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.graph.message import add_messages
@@ -207,7 +209,15 @@ def save_session_memory(session_id: str, user_id: str) -> None:
 # Main request handler
 
 
-@app.post("/")
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+async def serve_frontend():
+    return FileResponse("static/index.html")
+
+
+@app.post("/chat")
 async def fastApi(state: ChatMethod, background_tasks: BackgroundTasks):
     long_term_memory = retrieve_long_term_memory(state.query, state.user_id)
     user_message = (
